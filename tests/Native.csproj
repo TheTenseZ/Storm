@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <Version>1.0.3</Version>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <StartupObject>NativeChecks</StartupObject>
+    <DefineConstants Condition="'$(LocalSocialTest)'=='true'">$(DefineConstants);LOCAL_TEST</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="../startup.png" LogicalName="STORM.startup.png"/>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <Compile Include="../*.cs" />
+    <Reference Include="Microsoft.Web.WebView2.Core" HintPath="../vendor/Microsoft.Web.WebView2.Core.dll"/>
+    <Reference Include="Microsoft.Web.WebView2.WinForms" HintPath="../vendor/Microsoft.Web.WebView2.WinForms.dll"/>
+    <Content Include="../vendor/STORM.Link.exe;../vendor/SDL3.dll;../vendor/WebView2Loader.dll" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest"/>
+  </ItemGroup>
+</Project>

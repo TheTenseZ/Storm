@@ -1,0 +1,72 @@
+const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('fs'),path=require('path')
+const preview=process.argv[2]
+const games=Array.from({length:8},(_,i)=>({id:String(i),name:'Game '+i,file:'D:/Games/Game '+i,seconds:0,steamId:String(i+1)}))
+const sample=preview?JSON.parse(fs.readFileSync(path.join(preview,'preview.json'),'utf8')):{offers:games,games}
+;(async()=>{
+ const b=await chromium.launch({channel:'chrome',headless:true})
+ try{
+ const p=await b.newPage({viewport:{width:1920,height:1080}})
+ p.on('pageerror',e=>{console.error(e.stack);process.exitCode=1})
+ if(preview)await p.route('https://covers.invalid/**',r=>r.fulfill({path:path.join(preview,'covers',path.basename(r.request().url())),contentType:'image/jpeg'}))
+ await p.addInitScript(()=>{
+   window.mail=[]
+   window.chrome.webview={addEventListener:(name,fn)=>window.deliver=data=>fn({data}),postMessage:msg=>mail.push(msg)}
+ })
+ const root=process.argv[3]||path.resolve(__dirname,'../ui')
+ await p.goto(require('url').pathToFileURL(path.resolve(root,'index.html')).href)
+ const receive=m=>p.evaluate(m=>deliver(m),m)
+ const act=async id=>p.evaluate(id=>{if(!nodes().some(n=>n.dataset.id===id))throw Error(id+' not reachable');point(id);handle('ok')},id)
+ const key=k=>p.evaluate(k=>handle(k),k)
+ const vols=JSON.parse(process.env.TEST_VOLUMES||'null')||Array.from({length:4},(_,i)=>({name:'CDEG'[i]+':',size:1000*1024**3,free:(810-210*i)*1024**3}))
+ const rows=preview?[...sample.games,...JSON.parse(fs.readFileSync(path.join(preview,'epic-preview.json'),'utf8')).games]:games
+ await receive({kind:'state',games:rows,prefs:'{"samples":true}',ps:true,ready:true,nativeSplash:true})
+ await key('next')
+ assert.equal(await p.evaluate(()=>mail.some(m=>m.op==='storage')),true)
+ await receive({kind:'storage',disks:vols})
+ await p.waitForTimeout(450)
+ await p.screenshot({path:'library0121.png',animations:'disabled'})
+ await p.locator('.scaleBar .step').last().click()
+ assert.equal(await p.evaluate(()=>prefState.tileScale),80)
+ await act('tileScale');await key('left')
+ assert.equal(await p.evaluate(()=>prefState.tileScale),70);await key('ok')
+ await receive({kind:'storage',disks:[...vols,...vols,...vols]})
+ await act('storage');await act('diskMore');assert.equal(await p.evaluate(()=>diskPage),5);await key('back')
+ await receive({kind:'storage',disks:vols})
+ assert.equal(await p.locator('.allStorage .diskLine').count(),Math.min(4,vols.length))
+ await act('storage');assert.equal(await p.locator('.diskDialog .diskLine').count(),Math.min(5,vols.length));await key('back')
+ await act('sort');await act('order1')
+ assert.equal(await p.evaluate(()=>prefState.libraryOrder),1)
+ await act('filter4');await act('group0')
+ assert(await p.evaluate(()=>shown.every(g=>g.steamId)))
+ await act('filter0')
+ await p.evaluate(()=>{local=Array.from({length:105},(_,i)=>({id:'x'+i,name:'Игра '+i,file:'C:/'+i+'.exe',seconds:550}));prefState.samples=false;current='tileScale';draw()})
+ for(let i=0;i<8;i++)await key('left')
+ for(let scale=10;scale<=100;scale+=10){
+  const layout=await p.evaluate(()=>{
+    const {cols,capacity,scale}=libraryGrid(),cards=all('.gamecard')
+    const bounds=cards.map(n=>n.getBoundingClientRect())
+    const ok=bounds.every(r=>Math.abs(r.width-r.height)<.1&&r.right<=1841&&r.top>=240&&r.bottom<895)
+    return {cols,capacity,scale,ok,n:cards.length,size:bounds[0]?.width}
+  })
+  assert.equal(layout.scale,scale);assert(layout.ok,JSON.stringify(layout))
+  assert.equal(layout.n,Math.min(layout.capacity,105));assert.equal(layout.size,Math.round(2.9*scale))
+  if(scale===70)assert.equal(layout.cols,6)
+  if(scale<100)await key('right')
+ }
+ assert.equal(await p.evaluate(()=>mail.filter(m=>m.op==='save').at(-1).value.tileScale),100)
+ await p.evaluate(()=>point('item0'));await key('down');await key('down')
+ assert.equal(await p.evaluate(()=>offset),8)
+ await key('pageup');assert.equal(await p.evaluate(()=>offset),0)
+ await p.evaluate(()=>focusGame('x71'));assert.equal(await p.evaluate(()=>shown[Number(current.slice(4))].id),'x71')
+ await p.evaluate(()=>{filter=0;sortBy=0;offset=0;current='item0';draw()})
+ await key('left');assert.equal(await p.evaluate(()=>current),'filter0')
+ await key('right');assert.equal(await p.evaluate(()=>current),'item0')
+ await p.evaluate(()=>{for(let i=0;i<20;i++)pageStep(1)})
+ assert.equal(await p.evaluate(()=>shown.length),1)
+ await key('down');assert.equal(await p.evaluate(()=>current),'sort')
+ await act('search');await p.keyboard.type('zzz');await p.keyboard.press('Enter')
+ assert.equal(await p.locator('.shelfEmpty').count(),1);await act('empty')
+ assert(await p.locator('.gamecard').count()>0)
+ console.log('Library controls, drives, sorting, groups, zoom 10–100%, paging and empty search OK')
+ }finally{await b.close()}
+})().catch(e=>{console.error(e);process.exitCode=1})

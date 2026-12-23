@@ -1,0 +1,61 @@
+const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('fs'),path=require('path')
+const preview=process.argv[2]
+const games=Array.from({length:8},(_,i)=>({id:String(i),name:'Game '+i,file:'D:/Games/Game '+i,seconds:0,steamId:String(i+1)}))
+const sample=preview?JSON.parse(fs.readFileSync(path.join(preview,'preview.json'),'utf8')):{offers:games,games}
+;(async()=>{
+ const b=await chromium.launch({channel:'chrome',headless:true})
+ try{
+ const p=await b.newPage({viewport:{width:1920,height:1080}})
+ p.on('pageerror',e=>{console.error(e.stack);process.exitCode=1})
+ if(preview)await p.route('https://covers.invalid/**',r=>r.fulfill({path:path.join(preview,'covers',path.basename(r.request().url())),contentType:'image/jpeg'}))
+ await p.addInitScript(()=>{
+   window.mail=[]
+   window.chrome.webview={addEventListener:(name,fn)=>window.deliver=data=>fn({data}),postMessage:msg=>mail.push(msg)}
+ })
+ const root=process.argv[3]||path.resolve(__dirname,'../ui')
+ await p.goto(require('url').pathToFileURL(path.resolve(root,'index.html')).href)
+ const receive=m=>p.evaluate(m=>deliver(m),m)
+ const act=async id=>p.evaluate(id=>{if(!nodes().some(n=>n.dataset.id===id))throw Error(id+' not reachable');point(id);handle('ok')},id)
+ const key=k=>p.evaluate(k=>handle(k),k)
+ const shot=async label=>{
+   await p.waitForTimeout(300)
+   if(preview)await p.screenshot({path:'test02-'+label+'.png'})
+   assert(await p.evaluate(()=>[...document.querySelectorAll('.box [data-id]')].every(e=>e.getBoundingClientRect().bottom<=1080)))
+ }
+ await receive({kind:'state',games:[],prefs:'{"samples":false}',ps:true,ready:true})
+ await key('next');await act('scan');await act('steam')
+ assert.equal(await p.evaluate(()=>mail.at(-1).source),'steam')
+ await receive({kind:'found',candidates:sample.offers})
+ await key('ok');await key('down');await key('ok');await shot('select')
+ assert.equal(await p.evaluate(()=>marked.size),2)
+ await key('pagedown');assert.equal(await p.evaluate(()=>pageStart),6)
+ await act('allPicks');await act('commit')
+ assert.equal(await p.evaluate(()=>mail.at(-1).ids.length),sample.games.length)
+ const data={kind:'games',games:sample.games}
+ await receive({...data,imported:sample.games.length,omitted:0,focus:sample.games[0].id})
+ await p.evaluate(()=>document.querySelector('#toast').className='')
+ await shot('shelf')
+ if(preview)assert(await p.evaluate(()=>[...document.querySelectorAll('.localArt')].every(e=>e.complete&&e.naturalWidth>0)))
+ await key('pagedown')
+ const id=await p.evaluate(()=>shown[0].id)
+ await key('ok');await act('main');await act('confirm')
+ assert.deepEqual(await p.evaluate(()=>mail.at(-1)),{op:'launch',id})
+ await receive({kind:'waiting'});await key('back')
+ assert.equal(await p.evaluate(()=>mail.at(-1).op),'cancelWait')
+ await receive({kind:'waitStopped'});await key('ok');await act('main');await act('confirm')
+ await receive({kind:'waiting'});await receive({...data,returned:id})
+ assert.equal(await p.evaluate(()=>shown[Number(current.slice(4))].id),id)
+ await key('ok');await act('artwork');await act('pickCover')
+ assert.equal(await p.evaluate(()=>mail.at(-1).mode),'cover')
+ await receive({kind:'browse',path:'D:/Pictures',items:[{id:'p',label:'cover.png',dir:false}]});await key('ok')
+ assert.deepEqual(await p.evaluate(()=>mail.at(-1)),{op:'artwork',id,entry:'p',slot:'cover'})
+ await receive({...data,artwork:id});await key('back');await key('back');await key('prev');await shot('home')
+ await key('next');await act('scan');await act('folder')
+ await receive({kind:'browse',path:'D:/Games',items:Array.from({length:10},(_,i)=>({id:String(i),label:'Subfolder '+i,dir:true}))})
+ await shot('folder');await act('here')
+ assert.equal(await p.evaluate(()=>mail.at(-1).source),'folder')
+ await key('back');assert.equal(await p.evaluate(()=>mail.at(-1).op),'stopScan')
+ await act('steam');await receive({kind:'found',candidates:[],skipped:8});await act('again')
+ console.log('Selection, pagination, import, focus, manual artwork, folder scan and cancellation OK')
+ }finally{await b.close()}
+})().catch(e=>{console.error(e.stack);process.exitCode=1})

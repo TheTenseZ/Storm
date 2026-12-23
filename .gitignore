@@ -1,0 +1,17 @@
+bin/
+obj/
+.vs/
+check-*/
+*.user
+*.pdb
+*.log
+*.sqlite*
+*.db
+*.db-*
+*.pk8
+*.pfx
+*.pem
+*.key
+*.conf
+.env*
+STORM-Private/

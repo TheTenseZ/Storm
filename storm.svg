@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+ <defs>
+  <linearGradient id="rim" x2=".4" y2="1">
+   <stop stop-color="#f1deff"/><stop offset=".29" stop-color="#c183ff"/><stop offset=".66" stop-color="#8735ff"/><stop offset="1" stop-color="#6136ed"/>
+  </linearGradient>
+  <radialGradient id="disc" cx=".34" cy=".28" r=".78">
+   <stop stop-color="#462075"/><stop offset=".58" stop-color="#1b0e37"/><stop offset=".9" stop-color="#0a0716"/><stop offset="1" stop-color="#251050"/>
+  </radialGradient>
+  <linearGradient id="bolt" x1=".32" y1="0" x2=".62" y2=".9">
+   <stop stop-color="#f7e8ff"/><stop offset=".22" stop-color="#d29aff"/><stop offset=".6" stop-color="#a649ff"/><stop offset="1" stop-color="#6334ff"/>
+  </linearGradient>
+  <linearGradient id="face" x2=".18" y2="1">
+    <stop stop-color="#fff"/><stop offset=".6" stop-color="#faf7ff"/><stop offset="1" stop-color="#d6baff"/>
+  </linearGradient>
+  <filter id="halo" x="-80%" y="-50%" width="260%" height="200%"><feGaussianBlur stdDeviation="11"/></filter>
+  <path id="flash" d="M87 53H144L91 112H114L48 196L72 135H34Z"/>
+ </defs>
+ <clipPath id="inner"><circle cx="128" cy="128" r="113"/></clipPath>
+ <circle cx="128" cy="128" r="125" fill="#0c061b"/>
+ <circle cx="128" cy="128" r="122" fill="url(#rim)"/>
+ <circle cx="128" cy="128" r="113" fill="url(#disc)"/>
+ <g clip-path="url(#inner)"><use href="#flash" fill="#8b23ff" filter="url(#halo)"/></g>
+ <use href="#flash" fill="url(#bolt)"/>
+ <path d="M87 53H144L139 59H83Z" fill="#fff" opacity=".72"/>
+ <path d="M141 87H164L146 157H161L179 87H201L183 157H198L216 87H238L215 178H118Z" fill="url(#face)" transform="translate(4 -2) scale(.92 1)"/>
+</svg>

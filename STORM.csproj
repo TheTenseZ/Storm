@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <ApplicationIcon>storm.ico</ApplicationIcon>
+    <Version>1.0.3</Version>
+    <Product>ШТОРМ</Product>
+    <NuGetAudit>false</NuGetAudit>
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="startup.png" LogicalName="STORM.startup.png"/>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <Reference Include="Microsoft.Web.WebView2.Core" HintPath="vendor/Microsoft.Web.WebView2.Core.dll"/>
+    <Reference Include="Microsoft.Web.WebView2.WinForms" HintPath="vendor/Microsoft.Web.WebView2.WinForms.dll"/>
+    <Content Include="vendor/PresentMon.exe;vendor/STORM.Link.exe;vendor/SDL3.dll;vendor/WebView2Loader.dll;vendor/*.txt" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest"/>
+    <Content Include="ui/**/*" Exclude="ui/**/*.ts" CopyToOutputDirectory="PreserveNewest"/>
+    <Compile Remove="tests/**/*.cs;setup/**/*.cs"/>
+  </ItemGroup>
+</Project>
+

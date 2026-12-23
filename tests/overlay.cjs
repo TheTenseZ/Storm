@@ -1,0 +1,36 @@
+const {chromium}=require('playwright'),assert=require('node:assert/strict'),path=require('path')
+;(async()=>{
+ const b=await chromium.launch({channel:'chrome',headless:true})
+ try{
+ const p=await b.newPage({viewport:{width:1920,height:1080}})
+ p.on('pageerror',e=>{console.error(e.stack);process.exitCode=1})
+ await p.addInitScript(()=>{window.mail=[];window.chrome.webview={addEventListener:(n,f)=>window.deliver=data=>f({data}),postMessage:m=>mail.push(m)}})
+ await p.goto(require('url').pathToFileURL(path.resolve(process.argv[2]||path.join(__dirname,'../ui'),'index.html')).href)
+ const receive=m=>p.evaluate(m=>deliver(m),m)
+ const act=id=>p.evaluate(id=>{if(!nodes().some(n=>n.dataset.id===id))throw Error('missing '+id);point(id);handle('ok')},id)
+ const key=k=>p.evaluate(k=>handle(k),k)
+ const shot=async name=>{await p.waitForTimeout(300);await p.screenshot({path:name+'.png',animations:'disabled'})}
+ await receive({kind:'state',test:true,prefs:'{"sounds":false,"overlayPad":32,"pad":"PlayStation"}',games:[],ready:true})
+ await key('prev');await act('cat0');await act('opt2');await shot('themes103')
+ await act('hue178')
+ assert.equal(await p.evaluate(()=>mail.filter(m=>m.op==='save').at(-1).value.theme),178)
+ await act('cat5');await shot('opts103');assert.ok(await p.evaluate(()=>$('.hintText').getBoundingClientRect().bottom<$('.prefs').getBoundingClientRect().bottom))
+ await key('next')
+ await receive({kind:'gamePanel',active:true,name:'Northveil',seconds:1342,shortcut:true})
+ await shot('panel103')
+ assert.equal(await p.evaluate(()=>current),'resumeGame')
+ await key('next');assert.equal(await p.evaluate(()=>section),2)
+ await key('next');assert.equal(await p.evaluate(()=>section),3)
+ await key('back');await key('ok');assert.equal(await p.evaluate(()=>mail.at(-1).op),'gameBack')
+ await receive({kind:'gamePanel',active:false})
+ assert.equal(await p.evaluate(()=>panel===null&&section===0),true)
+ for(const [width,height] of [[1280,720],[2560,1440],[3840,2160],[3440,1440],[1920,1200]]){
+  await p.setViewportSize({width,height})
+  await receive({kind:'gamePanel',active:true,name:'Игра '.repeat(32),seconds:1234,shortcut:false})
+  assert.ok(await p.evaluate(()=>{const r=document.body.getBoundingClientRect();return Math.abs(r.width-innerWidth)<2&&Math.abs(r.height-innerHeight)<2}),'coverage '+width+'x'+height)
+  assert.ok(await p.evaluate(()=>$('.sessionHint').getBoundingClientRect().bottom<$('footer').getBoundingClientRect().top))
+  await receive({kind:'gamePanel',active:false})
+ }
+ console.log('Theme persistence, overlays, gamepad navigation, return and scaling OK')
+ }finally{await b.close()}
+})().catch(e=>{console.error(e);process.exitCode=1})
