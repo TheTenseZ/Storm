@@ -84,7 +84,7 @@
     <TextBlock Name="Hint" Grid.Row="3" FontSize="14" TextWrapping="Wrap" Foreground="#BBB0CA" VerticalAlignment="Center"/>
     <StackPanel Grid.Row="4" Orientation="Horizontal" VerticalAlignment="Center">
      <CheckBox Name="DesktopLink" IsChecked="True" Content="Создать ярлык на рабочем столе"/>
-     <CheckBox Name="StartLink" IsChecked="True" Margin="42,0,0,0" Content="Создать ярлык в меню «Пуск»"/>
+     <CheckBox Name="StartLink" IsChecked="True" Margin="42,0,0,0" Content="Ярлык в «Пуск» → «Все приложения»"/>
     </StackPanel>
    </Grid>
    <Grid Name="State" Grid.Row="1" Margin="44,18,44,14" Visibility="Collapsed">

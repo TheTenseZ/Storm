@@ -12,7 +12,7 @@ sealed partial class StormWindow{
  proc.Refresh();var initial=proc.PrivateMemorySize64;
  c.Initialize();var withPad=watch.Elapsed.TotalMilliseconds;
  w.loaded=true;w.ShowInterface();
- w.launched=true;w.BeginGamePanel(new Game("probe","Test","game.exe"));w.WindowState=FormWindowState.Minimized;
+ w.launched=true;w.BeginGamePanel(new Game("probe","Test","game.exe"));
  int calls=0;w.input.Tick+=(_,_)=>calls++;
  Application.DoEvents();Thread.Sleep(40);
  var cpu=proc.TotalProcessorTime;

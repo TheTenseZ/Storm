@@ -997,7 +997,7 @@ function options():OptionRow[]{
  if(cat===4)return [...autoRows(),['display','Режим при старте',modeNames[modes.indexOf(p.mode)],d=>cycleMode(d)]]
  if(cat===5)return [['display','Записывать FPS игры',p.fps,()=>p.fps=!p.fps],['bell','Уведомления друзей',p.notifications,()=>p.notifications=!p.notifications],['trophy','Игровая статистика','Открыть',()=>openStats()],['pad','Игровой оверлей',p.gamePanel,()=>p.gamePanel=!p.gamePanel],
   ['refresh','Автообновление',updateInfo.enabled,()=>send('updates',{action:'toggle'})],
-  ['globe','Версия 1.0.3',updateInfo.available?'Доступно обновление':updateInfo.note||(!updateInfo.installed?'Нужна установка':'Проверить обновления'),()=>updateInfo.available?show('installUpdate','applyUpdate'):send('updates',{action:'check'})]]
+  ['globe','Версия 1.0.4',updateInfo.available?'Доступно обновление':updateInfo.note||(!updateInfo.installed?'Нужна установка':'Проверить обновления'),()=>updateInfo.available?show('installUpdate','applyUpdate'):send('updates',{action:'check'})]]
  return [['folder','Мои игры',String(local.length)],['scan','Найти игры','Открыть',()=>show('sources','steam')],['plus','Добавить EXE','Выбрать файл',()=>browse()],['refresh','Недостающие обложки','Найти',()=>{show('saving');send('refreshArt')}]]
 }
 function settingsView(){
@@ -1281,7 +1281,7 @@ function overlay(){
    (r.recent.map(row=>'<div class="statEntry"><b>'+esc(row.name)+'</b><span>'+new Date(row.start).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+'</span><span>'+elapsed(row.seconds)+'</span><span>'+esc(row.fps!=null?row.fps+' FPS':row.capture||'—')+'</span></div>').join('')||'<p>Здесь появятся завершённые игровые сеансы.</p>'):'<p>Загрузка статистики…</p>')+done()
  }else if(modal==='quick'){
   h='Быстрое меню'
-  body='<p>ШТОРМ 1.0.3 · '+(social?'Группа синхронизации':'Локальный режим')+'</p>'+
+  body='<p>ШТОРМ 1.0.4 · '+(social?'Группа синхронизации':'Локальный режим')+'</p>'+
    button('resume','Продолжить',dismiss,'purple','play')+
    button('profile','Мой профиль',()=>show('profile','name'),'','person')+
    button('mode',modeNames[modes.indexOf(prefState.mode)],()=>cycleMode(),'','display')+
@@ -1825,6 +1825,7 @@ function receive(m:NativeMessage){
    if(modal!=='scanning')return
    candidates=m.candidates||[];marked=new Set();skipped=m.skipped||0;partial=!!m.partial;pageStart=0;show('results',candidates.length?'pick0':'again')
  }else if(m.kind==='waiting'){waitingFor=m.epic?'Epic Games Launcher':'Steam';show('waiting','cancelWait')}
+ else if(m.kind==='gameStarted'){if(modal==='waiting')dismiss()}
  else if(m.kind==='waitStopped'){dismiss();notice('Ожидание запуска прекращено')}
  else if(m.kind==='browse'){folder=m.path||'';files=m.items||[];firstFile=0;show('browser',files.length?'file0':'parent')}
  else if(m.kind==='games'){

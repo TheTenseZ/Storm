@@ -246,7 +246,8 @@ sealed partial class StormWindow : Form
                 case "remove":
                     store.Games.RemoveAll(g=>g.Id==Arg("id"));store.SaveGames();Post(new{kind="games",games=store.Games});break;
                 case "launch":
-                    if(!launched&&store.Games.Find(g=>g.Id==Arg("id")) is Game choice)await Launch(choice);
+                    if(launched)Post(new{kind="error",error="Сначала завершите текущую игру."});
+                    else if(store.Games.Find(g=>g.Id==Arg("id")) is Game choice)await Launch(choice);
                     break;
             }
         } catch(Exception ex){Post(new{kind="error",error=ex.Message});}

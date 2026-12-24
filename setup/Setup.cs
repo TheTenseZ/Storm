@@ -10,13 +10,19 @@ using System.Threading;
 using Microsoft.Win32;
 [assembly:AssemblyTitle("Установка ШТОРМ")]
 [assembly:AssemblyProduct("ШТОРМ")]
-[assembly:AssemblyVersion("1.0.3.0")]
+[assembly:AssemblyVersion("1.0.4.0")]
 partial class Setup {
- const string Product="ШТОРМ", Release="1.0.3", Marker=".storm-install";
+ const string Product="ШТОРМ", Release="1.0.4", Marker=".storm-install";
  const string Reg=@"Software\Microsoft\Windows\CurrentVersion\Uninstall\STORM.BigPicture";
  static string DefaultPath=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Programs","STORM");
  static string root=DefaultPath, previous="",testRecord="";
- static string shortcuts=Environment.GetFolderPath(Environment.SpecialFolder.Programs);
+ static string shortcuts=Environment.GetFolderPath(Environment.SpecialFolder.Programs,Environment.SpecialFolderOption.DoNotVerify);
+ [System.Runtime.InteropServices.DllImport("shell32.dll",ExactSpelling=true,CharSet=System.Runtime.InteropServices.CharSet.Unicode)]
+ static extern void SHChangeNotify(int change,uint flags,string path,IntPtr unused);
+ static void RefreshPrograms(){
+    // SHCNE_UPDATEDIR, SHCNF_PATHW. Let Explorer refresh its list after a committed change.
+    if(!test&&Directory.Exists(shortcuts))SHChangeNotify(0x1000,0x0005,shortcuts,IntPtr.Zero);
+ }
  static string desktop=Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
  static string startup=Environment.GetFolderPath(Environment.SpecialFolder.Startup);
  static bool test=false;
@@ -35,6 +41,9 @@ partial class Setup {
     return Managed(DefaultPath)?DefaultPath:"";
  }
  static void Link(string dir,bool create,bool keepOnly){
+    if(String.IsNullOrEmpty(dir)||!Path.IsPathRooted(dir)){
+       Require(!create||keepOnly,"Windows не вернула путь для создания ярлыка.");return;
+    }
     string lnk=Path.Combine(dir,Product+".lnk");
     bool exists=File.Exists(lnk);
     if(!exists&&(!create||keepOnly))return;
@@ -42,10 +51,18 @@ partial class Setup {
     dynamic shell=Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
     dynamic link=shell.CreateShortcut(lnk);
     string exe=Exe(root);
-    if(exists&&!Same(link.TargetPath,exe)&&(previous==""||!Same(link.TargetPath,Exe(previous))))return;
+    if(exists&&!Same(link.TargetPath,exe)&&(previous==""||!Same(link.TargetPath,Exe(previous)))){
+       Require(!create||!Same(dir,shortcuts),"В меню «Пуск» уже есть ярлык ШТОРМ для другой программы. Переименуйте его или снимите галочку.");
+       return;
+    }
     if(Same(dir,startup)&&link.Arguments!="--autostart")return;
     if(!create){File.Delete(lnk);return;}
-    link.TargetPath=exe;link.WorkingDirectory=root;link.IconLocation=exe+",0";link.Save();
+    link.TargetPath=exe;link.WorkingDirectory=root;link.IconLocation=exe+",0";
+    if(Same(dir,shortcuts)){link.Description="ШТОРМ · STORM";link.WindowStyle=1;}
+    link.Save();
+    if(Same(dir,shortcuts)){
+       Require(File.Exists(lnk)&&Same(shell.CreateShortcut(lnk).TargetPath,exe),"Не удалось сохранить ярлык ШТОРМ в меню «Пуск».");
+    }
  }
  static void Register(bool shortcut,bool start,bool fault){
     var saved=new Dictionary<string,byte[]>();
@@ -61,6 +78,7 @@ partial class Setup {
     }
     try{
        SaveRegistration(shortcut,start,fault);
+       RefreshPrograms();
     }catch{
        foreach(var entry in saved){
           if(entry.Value==null){if(File.Exists(entry.Key))File.Delete(entry.Key);}
@@ -115,6 +133,7 @@ partial class Setup {
  static void Remove(){
     Require(Managed(root)&&Same(root,FindInstalled()),"Установка не найдена.");
     Link(shortcuts,false,false);Link(desktop,false,false);Link(startup,false,false);
+    RefreshPrograms();
     RemoveManaged(root);
     if(test)testRecord="";else Registry.CurrentUser.DeleteSubKeyTree(Reg,false);
  }
@@ -269,6 +288,14 @@ partial class Setup {
     Install(false,true,false,null);Require(File.Exists(Path.Combine(shortcuts,Product+".lnk"))&&File.ReadAllText(sample).Length>50000&&File.ReadAllText(user)=="personal","Update");
     Directory.CreateDirectory(startup);
     dynamic shell=Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
+    string menu=Path.Combine(shortcuts,Product+".lnk");
+    Require(Same(shell.CreateShortcut(menu).TargetPath,Exe(root))&&shell.CreateShortcut(menu).WindowStyle==1,"Menu target");
+    File.Delete(menu);Register(false,true,false);
+    Require(File.Exists(menu)&&Same(shell.CreateShortcut(menu).TargetPath,Exe(root)),"Repair menu");
+    dynamic other=shell.CreateShortcut(menu);other.TargetPath=Path.Combine(box,"Other.exe");other.Save();
+    try{Register(false,true,false);throw new Exception("Conflict not reported");}catch(IOException ex){if(!ex.Message.Contains("другой программы"))throw;}
+    Require(Same(shell.CreateShortcut(menu).TargetPath,Path.Combine(box,"Other.exe")),"Preserve unrelated link");
+    File.Delete(menu);Register(false,true,false);
     string autostart=Path.Combine(startup,Product+".lnk");
     dynamic autoLink=shell.CreateShortcut(autostart);
     autoLink.TargetPath=Exe(root);autoLink.Arguments="--autostart";autoLink.Save();

@@ -69,7 +69,18 @@ sealed partial class StormWindow {
                 w.AddGame(id);w.AddGame(id);
                 db.Write("prefs","Тест профиля");
                 var game=db.Games.Single();
-                await w.Launch(game);
+                foreach(var mode in new[]{"window","fullscreen","borderless"}){
+                    w.Display(mode);
+                    var bounds=w.Bounds;
+                    var session=w.Launch(game);
+                    await Task.Delay(160);
+                    if(session.IsCompleted||!w.launched||!w.Visible||w.WindowState!=FormWindowState.Normal||w.Bounds!=bounds)
+                        throw new Exception("Launcher changed while running EXE: "+mode);
+                    await session;
+                    if(w.WindowState!=FormWindowState.Normal||w.Bounds!=bounds||w.launched)throw new Exception("Session ended: "+mode);
+                }
+                w.Display("window");
+                Console.WriteLine("Launcher stays open during EXE sessions in all three display modes");
                 using var second=new Store(dir);
                 if(second.Read("prefs")!="Тест профиля"||second.Games.Single().Seconds<1||w.launched||w.WindowState!=FormWindowState.Normal)throw new Exception("Launch/SQLite");
                 Console.WriteLine("EXE + return + SQLite OK "+second.Games.Single().Seconds+"s");

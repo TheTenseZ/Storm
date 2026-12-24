@@ -57,7 +57,8 @@ sealed partial class StormWindow {
     }
     void TuneInput(){
         if(closing)return;
-        bool hidden=!gamePanel&&WindowState==FormWindowState.Minimized;
+        bool hidden=!gamePanel&&(WindowState==FormWindowState.Minimized||
+            (launched&&!waitingClient&&!ContainsFocus&&ActiveForm!=this));
         input.Interval=hidden?(activeGame==null?400:pad.Connected?32:115):!gamePanel&&!ContainsFocus&&ActiveForm!=this?150:pad.Connected?16:90;
         if(lowMemory==hidden||web.CoreWebView2==null)return;
         try{
@@ -72,7 +73,7 @@ sealed partial class StormWindow {
                 HidePanel();return;
             }
         }
-        bool active=loaded&&(gamePanel||(!launched||waitingClient)&&(ContainsFocus||ActiveForm==this)&&WindowState!=FormWindowState.Minimized);
+        bool active=loaded&&(gamePanel||(ContainsFocus||ActiveForm==this)&&WindowState!=FormWindowState.Minimized);
         if(!active&&activeGame==null)return;
         pad.Poll(active,key=>{
             if(key=="bind"){Post(new{kind="padBind",mask=pad.Captured});return;}

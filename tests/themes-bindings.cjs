@@ -15,6 +15,12 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),shar
  const shot=async name=>{await p.waitForTimeout(230);await p.screenshot({path:name+'.png',animations:'disabled'});await sharp(name+'.png').resize(960).toFile(name+'-s.png')}
  const state={kind:'state',nativeSplash:true,test:true,prefs:JSON.stringify({theme:32,sounds:false,animation:false,samples:false,last:'wide'}),games:['wide','t','cs','f'].map((id,i)=>({id,name:i===2?'Counter-Strike 2':id,file:'D:/Games/game.exe',seconds:10,cover:(i===0?'2':'1').repeat(32)+'.png'})),ready:true}
  await receive(state)
+ for(const epic of [true,false]){
+   await receive({kind:'waiting',epic})
+   assert.equal(await p.evaluate(()=>modal),'waiting')
+   await receive({kind:'gameStarted'})
+   assert.equal(await p.evaluate(()=>modal),'')
+ }
  await p.waitForSelector('.landscapeArt')
  await p.evaluate(()=>point('recent3'))
  await shot('edge103')
@@ -65,7 +71,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),shar
  assert.equal(await p.evaluate(()=>padLabel()),'PS')
  await shot('settings103')
  await act('cat5')
- await receive({kind:'updates',enabled:true,installed:true,repo:'TheTenseZ/Storm',note:'Доступно обновление',available:'1.0.4'})
+ await receive({kind:'updates',enabled:true,installed:true,repo:'TheTenseZ/Storm',note:'Доступно обновление',available:'1.0.5'})
  await act('opt5');await act('applyUpdate')
  assert.equal(await p.evaluate(()=>mail.at(-1).action),'install')
  console.log('8 palettes, artwork, seam in 5 resolutions, independent KBM/pad bindings, reset, PS and overlay OK')

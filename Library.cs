@@ -63,7 +63,6 @@ sealed partial class StormWindow
             if(targets.Count==0)throw new IOException("Файлы игры не найдены. Проверьте установку в Epic Games Launcher.");
             if(Epic.Running(targets))throw new IOException("Эта игра уже запущена.");
         }else if(!ValidExe(game.File))throw new IOException("EXE недоступен. Проверьте путь к игре.");
-        var state=WindowState;
         launched=true;
         try{
             using var process=external?Process.Start(new ProcessStartInfo(uri){UseShellExecute=true}):
@@ -81,6 +80,7 @@ sealed partial class StormWindow
                     await Task.Delay(500);
                 }
                 waitingClient=false;
+                Post(new{kind="gameStarted"});
             }
             if(closing)return;
             var session=new Session(game.Id,DateTimeOffset.UtcNow);
@@ -90,7 +90,6 @@ sealed partial class StormWindow
             });
             _=GameActivity(game.Name);
             BeginGamePanel(game);
-            WindowState=FormWindowState.Minimized;
             TuneInput();
             var watch=Stopwatch.StartNew();
             if(epic){
@@ -117,9 +116,9 @@ sealed partial class StormWindow
             if(frames!=null){frames.Dispose();frames=null;if(!closing)Post(new{kind="fps",fps=(double?)null});}
             EndGamePanel();
             launched=false;waitingClient=false;_=GameActivity("");
-            if(!closing&&WindowState==FormWindowState.Minimized){
-                WindowState=state;Activate();web.Focus();TuneInput();
-            }
+            // Windows restores the previous foreground window. Respect manual
+            // minimization and other apps the player switched to during the game.
+            TuneInput();
         }
     }
 }

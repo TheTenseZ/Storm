@@ -1376,7 +1376,7 @@ function options() {
     if (cat === 5)
         return [['display', 'Записывать FPS игры', p.fps, () => p.fps = !p.fps], ['bell', 'Уведомления друзей', p.notifications, () => p.notifications = !p.notifications], ['trophy', 'Игровая статистика', 'Открыть', () => openStats()], ['pad', 'Игровой оверлей', p.gamePanel, () => p.gamePanel = !p.gamePanel],
             ['refresh', 'Автообновление', updateInfo.enabled, () => send('updates', { action: 'toggle' })],
-            ['globe', 'Версия 1.0.3', updateInfo.available ? 'Доступно обновление' : updateInfo.note || (!updateInfo.installed ? 'Нужна установка' : 'Проверить обновления'), () => updateInfo.available ? show('installUpdate', 'applyUpdate') : send('updates', { action: 'check' })]];
+            ['globe', 'Версия 1.0.4', updateInfo.available ? 'Доступно обновление' : updateInfo.note || (!updateInfo.installed ? 'Нужна установка' : 'Проверить обновления'), () => updateInfo.available ? show('installUpdate', 'applyUpdate') : send('updates', { action: 'check' })]];
     return [['folder', 'Мои игры', String(local.length)], ['scan', 'Найти игры', 'Открыть', () => show('sources', 'steam')], ['plus', 'Добавить EXE', 'Выбрать файл', () => browse()], ['refresh', 'Недостающие обложки', 'Найти', () => { show('saving'); send('refreshArt'); }]];
 }
 function settingsView() {
@@ -1799,7 +1799,7 @@ function overlay() {
     }
     else if (modal === 'quick') {
         h = 'Быстрое меню';
-        body = '<p>ШТОРМ 1.0.3 · ' + (social ? 'Группа синхронизации' : 'Локальный режим') + '</p>' +
+        body = '<p>ШТОРМ 1.0.4 · ' + (social ? 'Группа синхронизации' : 'Локальный режим') + '</p>' +
             button('resume', 'Продолжить', dismiss, 'purple', 'play') +
             button('profile', 'Мой профиль', () => show('profile', 'name'), '', 'person') +
             button('mode', modeNames[modes.indexOf(prefState.mode)], () => cycleMode(), '', 'display') +
@@ -2959,6 +2959,10 @@ function receive(m) {
     else if (m.kind === 'waiting') {
         waitingFor = m.epic ? 'Epic Games Launcher' : 'Steam';
         show('waiting', 'cancelWait');
+    }
+    else if (m.kind === 'gameStarted') {
+        if (modal === 'waiting')
+            dismiss();
     }
     else if (m.kind === 'waitStopped') {
         dismiss();

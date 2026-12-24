@@ -44,7 +44,6 @@ sealed partial class StormWindow {
                 w.loaded=true;w.ShowInterface();
                 await Task.Delay(250);
                 w.launched=true;w.BeginGamePanel(new Game("1","Проверка экрана","example.exe"));
-                w.WindowState=FormWindowState.Minimized;
                 game.Show();game.Activate();await Task.Delay(200);
                 var before=GetForegroundWindow();
                 Console.WriteLine("Simulated foreground game: "+(before==game.Handle));
@@ -84,14 +83,13 @@ sealed partial class StormWindow {
             w.BeginGamePanel(new Game("1","Пример","example.exe"));w.launched=true;
             var loadedBindings=w.bindings;
             if(pad.OverlayMask!=384 || loadedBindings!=new OverlayBindings(384,79,6))throw new Exception("Load from profile");
-            w.WindowState=FormWindowState.Minimized;
             Application.DoEvents();
             var foreground=GetForegroundWindow();
             w.TogglePanel();Application.DoEvents();
-            if(!w.gamePanel||w.overlayHost==null||!w.overlayHost.TopMost||w.WindowState!=FormWindowState.Minimized||w.web.Parent!=w.overlayHost||w.overlayHost.Bounds!=Screen.FromHandle(foreground).Bounds||w.web.Size!=w.overlayHost.ClientSize)throw new Exception("Wrong panel bounds: "+w.overlayHost?.Bounds+" / "+w.web.Bounds);
+            if(!w.gamePanel||w.overlayHost==null||!w.overlayHost.TopMost||w.WindowState!=FormWindowState.Normal||w.web.Parent!=w.overlayHost||w.overlayHost.Bounds!=Screen.FromHandle(foreground).Bounds||w.web.Size!=w.overlayHost.ClientSize)throw new Exception("Wrong panel bounds: "+w.overlayHost?.Bounds+" / "+w.web.Bounds);
             if(GetForegroundWindow()!=foreground)throw new Exception("Overlay stole focus");
             w.HidePanel();Application.DoEvents();
-            if(w.overlayHost!=null||w.web.Parent!=w||w.TopMost||w.WindowState!=FormWindowState.Minimized||GetForegroundWindow()!=foreground)throw new Exception("Hide");
+            if(w.overlayHost!=null||w.web.Parent!=w||w.TopMost||w.WindowState!=FormWindowState.Normal||GetForegroundWindow()!=foreground)throw new Exception("Hide");
             w.TogglePanel();w.EndGamePanel();w.WindowState=FormWindowState.Normal;w.launched=false;Application.DoEvents();
             if(w.Bounds!=old||w.gamePanel||w.TopMost)throw new Exception("Restore "+mode+" "+old+" => "+w.Bounds);
         }
