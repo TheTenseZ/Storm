@@ -6,7 +6,7 @@ const {chromium}=require('playwright'),path=require('path'),assert=require('asse
  const errors=[]
  p.on('pageerror',e=>{errors.push(e.message);console.error(e.stack)})
  await p.goto(require('url').pathToFileURL(path.resolve(__dirname,'../ui/index.html')).href)
- const shot=async n=>{await p.waitForTimeout(330);console.log(n,await p.evaluate(()=>[document.querySelector('nav .on')?.innerText,current,modal,sub,nodes().length]));await sharp(await p.screenshot()).resize(800).png().toFile('ui-'+n+'.png')}
+ const shot=async n=>{await p.waitForTimeout(330);console.log(n,await p.evaluate(()=>[document.querySelector('nav .on')?.getAttribute('aria-label'),current,modal,sub,nodes().length]));await sharp(await p.screenshot()).resize(800).png().toFile('ui-'+n+'.png')}
  const doIt=async id=>p.evaluate(id=>{if(!commands.has(id))throw Error(id+' missing '+[...commands.keys()]);point(id);handle('ok')},id)
  for(let i=0;i<6;i++){await shot(i);await p.keyboard.press('e')}
  await p.keyboard.press('F1');await shot('quick');await doIt('profile');await doIt('name');await shot('text')

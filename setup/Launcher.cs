@@ -5,8 +5,6 @@ using System.Reflection;
 using System.Windows.Forms;
 [assembly:AssemblyProduct("ШТОРМ")]
 [assembly:AssemblyTitle("ШТОРМ")]
-[assembly:AssemblyVersion("1.0.4.0")]
-[assembly:AssemblyInformationalVersion("1.0.4")]
 static class Launcher {
     [STAThread] static int Main(string[] args){
         string root=AppDomain.CurrentDomain.BaseDirectory;

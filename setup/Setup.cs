@@ -10,9 +10,9 @@ using System.Threading;
 using Microsoft.Win32;
 [assembly:AssemblyTitle("Установка ШТОРМ")]
 [assembly:AssemblyProduct("ШТОРМ")]
-[assembly:AssemblyVersion("1.0.4.0")]
+[assembly:AssemblyVersion("1.1.0.0")]
 partial class Setup {
- const string Product="ШТОРМ", Release="1.0.4", Marker=".storm-install";
+ const string Product="ШТОРМ", Release="1.1.0", Marker=".storm-install";
  const string Reg=@"Software\Microsoft\Windows\CurrentVersion\Uninstall\STORM.BigPicture";
  static string DefaultPath=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Programs","STORM");
  static string root=DefaultPath, previous="",testRecord="";

@@ -26,7 +26,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),shar
  await shot('edge103')
  for(const [width,height] of [[1920,1080],[2453,1309],[1280,720],[2560,1440],[3840,2160]]){
   await p.setViewportSize({width,height});await p.waitForTimeout(100)
-  const r=await p.locator('.cube').nth(2).boundingBox()
+  const r=await p.locator('[data-id=recent2] .cube').boundingBox()
   const pixels=await sharp(await p.screenshot({clip:{x:Math.floor(r.x+r.width/2),y:Math.floor(r.y),width:3,height:9}})).removeAlpha().raw().toBuffer()
   assert.ok(!pixels.some((v,i)=>i%3===2&&v>135),'seam at '+width)
  }
@@ -37,7 +37,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),shar
   await p.waitForSelector('.landscapeArt')
   await p.waitForTimeout(245)
   const styles=selectors=>p.evaluate(list=>list.map(([s,attr,pseudo])=>getComputedStyle($(s),pseudo)[attr]),selectors)
-  const a=await styles([['.logo stop:last-child','stopColor'],['.gameMini.cursor .cube','boxShadow'],['.strip','backgroundColor','::after'],['.milestones svg','color'],['.landscapeArt','filter','::before']])
+  const a=await styles([['.consoleBar nav .on','boxShadow'],['.gameMini.cursor .cube','boxShadow'],['.strip .picked .cube','outlineColor'],['.landscapeArt','filter','::before']])
   assert.match(a.pop(),/blur/);await navTo(1)
   await receive({kind:'storage',disks:[{name:'C:',free:125e9,size:500e9},{name:'D:',free:300e9,size:500e9}]})
   a.push(...await styles([['.scaleControl b','color'],['.diskHeading svg','color'],['.gridSort svg','color'],['.diskTrack i','backgroundImage']]))

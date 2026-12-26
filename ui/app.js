@@ -207,15 +207,6 @@ function bind(el, id, cb, slide) {
         sliders.set(id, slide);
 }
 const nodes = () => all((modal ? '#overlay' : '#view') + ' [data-id]');
-function trackRecent(id) {
-    const strip = $('.strip');
-    if (!strip)
-        return;
-    const items = all('.strip .gameMini'), i = items.findIndex(e => e.dataset.id === id);
-    const at = i < 0 ? items.findIndex(e => e.classList.contains('picked')) : i;
-    strip.style.setProperty('--piece', (100 / Math.max(items.length, 1)) + '%');
-    strip.style.setProperty('--slide', (Math.max(0, at) * 100) + '%');
-}
 function point(id) {
     const list = nodes();
     const node = list.find(e => e.dataset.id === id) || list.find(e => !e.closest('header')) || list[0];
@@ -227,8 +218,6 @@ function point(id) {
     node.focus({ preventScroll: true });
     if (!modal && section === 1 && current.startsWith('item'))
         libraryInfo(shown[Number(current.slice(4))]);
-    if (!modal && section === 0 && !panel)
-        trackRecent(current);
     if (!modal && section === 3 && $('footer>div:nth-child(2)')) {
         const label = $('footer>div:nth-child(2)');
         label.innerHTML = key('A') + (current.startsWith('member') ? 'К динамику' : current.startsWith('silence') ? (localMute(current.slice(7)) ? 'Включить' : 'Заглушить') : 'Выбрать');
@@ -289,14 +278,52 @@ function refreshLetters() {
     $('.typing [data-id="lang"]').textContent = language === 'ru' ? 'EN' : 'РУ';
     $('.typing .shiftHint').textContent = upperCase ? 'Строчные' : 'Заглавные';
 }
+// UTF-16 offsets for DOM ranges, with movement and deletion by visible character.
+const characters = new Intl.Segmenter('ru', { granularity: 'grapheme' });
+let caret = 0;
+function adjacentCaret(delta) {
+    const parts = characters.segment(buffer);
+    if (delta < 0)
+        return parts.containing(caret - 1)?.index ?? 0;
+    return caret + (parts.containing(caret)?.segment.length ?? 0);
+}
+function moveCaret(delta) {
+    caret = adjacentCaret(delta);
+    refreshBuffer();
+}
 function refreshBuffer() {
-    const field = $('.typed');
-    field.textContent = purpose === 'meshKey' ? '•'.repeat(buffer.length) : buffer;
-    field.scrollLeft = field.scrollWidth;
+    const field = $('.typed'), mark = field.querySelector('.caret');
+    const visible = purpose === 'meshKey' ? '•'.repeat(buffer.length) : buffer;
+    field.replaceChildren(visible.slice(0, caret), mark, visible.slice(caret));
+    const x = (mark.getBoundingClientRect().left - field.getBoundingClientRect().left) / canvasScale;
+    if (x < 20)
+        field.scrollLeft += x - 24;
+    else if (x > field.clientWidth - 20)
+        field.scrollLeft += x - field.clientWidth + 24;
     if ($('.typing .cursor')?.dataset.id !== current)
         point(current);
 }
-function textEdit(p, start = '') { upperCase = false; previousModal = modal; purpose = p; buffer = start; show('text', 'letter0'); }
+function placeCaret(e) {
+    const field = $('.typed');
+    const range = document.caretRangeFromPoint(e.clientX, e.clientY);
+    if (!range || !field.contains(range.startContainer))
+        return;
+    const prefix = document.createRange();
+    prefix.selectNodeContents(field);
+    prefix.setEnd(range.startContainer, range.startOffset);
+    const offset = prefix.toString().length;
+    caret = characters.segment(buffer).containing(offset)?.index ?? buffer.length;
+    refreshBuffer();
+}
+function textEdit(p, start = '') {
+    upperCase = false;
+    previousModal = modal;
+    purpose = p;
+    buffer = start;
+    caret = buffer.length;
+    heldText.clear();
+    show('text', 'letter0');
+}
 function artTile(g) {
     if (g.art >= 0)
         return shortGame(g.art);
@@ -323,11 +350,8 @@ function updateHeroDetail() {
     if (!layer)
         return;
     const active = layer.dataset.hero === heroSource.src && heroSource.naturalHeight > 0;
-    if (active) {
-        const width = 810 * heroSource.naturalWidth / heroSource.naturalHeight;
-        layer.style.setProperty('--image-edge', Math.max(0, 1920 - width) + 'px');
-    }
-    layer.classList.toggle('enhanced', active && heroSource.naturalHeight * 1.15 < 810 * canvasScale * devicePixelRatio);
+    const pixels = canvasScale * devicePixelRatio;
+    layer.classList.toggle('enhanced', active && (heroSource.naturalHeight * 1.15 < 1080 * pixels || heroSource.naturalWidth * 1.15 < 1920 * pixels));
 }
 heroSource.onload = updateHeroDetail;
 function updateImageDetail(img) {
@@ -341,7 +365,7 @@ function updateImageDetail(img) {
     if (!box)
         return;
     const hero = box.classList.contains('wideArt'), caption = box.nextElementSibling;
-    const small = hero ? img.naturalHeight * 1.15 < 810 * scale : Math.min(img.naturalWidth, img.naturalHeight) < 175 * scale;
+    const small = hero ? (img.naturalHeight * 1.15 < 1080 * scale || img.naturalWidth * 1.15 < 1920 * scale) : Math.min(img.naturalWidth, img.naturalHeight) < 175 * scale;
     caption.textContent = img.naturalWidth + ' × ' + img.naturalHeight + ' · ' + (small ? (hero ? 'Лучше от 1920 × 1080' : 'Лучше от 512 × 512') : (hero ? 'Фон 16:9' : 'Значок 1:1'));
     caption.classList.toggle('lowRes', small);
 }
@@ -405,13 +429,13 @@ function focusGame(id) {
 }
 function fitTitle(heading, name) {
     heading.classList.add('localTitle');
-    heading.style.fontSize = (name.length > 11 ? 70 : 96) + 'px';
+    heading.style.fontSize = (name.length > 16 ? 80 : 111) + 'px';
     const font = parseFloat(getComputedStyle(heading).fontSize);
     // offsetWidth is in logical Big Picture pixels regardless of the window scale.
     const advance = heading.offsetWidth - 2 * parseFloat(getComputedStyle(heading).paddingRight);
-    if (advance <= 860)
+    if (advance <= 1400)
         return;
-    const single = Math.floor(font * 858 / advance);
+    const single = Math.floor(font * 1398 / advance);
     if (single >= 52) {
         heading.style.fontSize = single + 'px';
         return;
@@ -424,55 +448,75 @@ function fitTitle(heading, name) {
     }
     heading.classList.add('extraLong');
 }
-function drawHome() {
-    const g = selected(), collection = prefState.samples && !social ? [...local, ...demoGames] : local;
-    $('.feature h1').textContent = g ? g.name.toUpperCase() : 'ШТОРМ';
-    if (!g || g.art !== 2) {
-        fitTitle($('.feature h1'), g?.name || 'ШТОРМ');
-        $('.feature p').innerHTML = g ? g.desc : 'Добавьте первую игру из библиотеки.';
-        $('.milestones').innerHTML = g ? ic('clock', 27, accent) + esc(g.time) + '<i></i>' + (g.file ? 'На этом компьютере' : 'Пример игры') : 'Библиотека пуста';
-        if (g && g.art !== -1) {
-            const n = g.art;
-            $('.art').style.background = `linear-gradient(180deg,#0b091462,transparent 35%,#090811 73%),linear-gradient(90deg,#090811 25%,#090811d9 44%,#0908111a 72%),url(game0.png) ${n % 3 === 0 ? '700px' : n % 3 === 1 ? '-520px' : '-1740px'} ${n < 3 ? '-160px' : '-1990px'} / 3660px 3660px no-repeat`;
-        }
-        else
-            $('.art').style.background = 'linear-gradient(180deg,#09081166,transparent 25%,#090811 75%),linear-gradient(90deg,#090811 20%,transparent 70%),url(art0.png) right top/1700px auto no-repeat';
+function ribbonGames() {
+    return prefState.samples && !social ? [...local, ...demoGames] : local;
+}
+function selectRecent(index) {
+    const list = ribbonGames(), item = list[index];
+    if (!item)
+        return;
+    prefState.last = item.id;
+    current = 'recent' + index;
+    save();
+    draw();
+    if (prefState.animation && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        $('.strip .picked')?.animate([{ scale: .91 }, { scale: 1 }], { duration: 175, easing: 'ease-out' });
+        $('.feature h1')?.animate([{ opacity: .6, translate: '0 5px' }, { opacity: 1, translate: '0' }], { duration: 190, easing: 'ease-out' });
     }
-    if (g && g.art !== -1)
-        $('.art').dataset.game = 'true';
+}
+function stepRecent(delta) {
+    const list = ribbonGames();
+    if (list.length < 2)
+        return;
+    const at = Math.max(0, list.findIndex(g => g.id === prefState.last));
+    cue();
+    selectRecent((at + delta + list.length) % list.length);
+}
+function drawHome() {
+    const g = selected(), collection = ribbonGames(), layer = $('.art');
+    const title = $('.feature h1');
+    title.textContent = g ? g.name.toUpperCase() : 'Библиотека пуста';
+    fitTitle(title, g?.name || title.textContent);
     const backdrop = artUrl(g?.hero);
+    let scene = 'url(art0.png) center / cover';
     if (backdrop) {
-        const layer = $('.art');
         layer.dataset.hero = backdrop;
         if (heroSource.src !== backdrop)
             heroSource.src = backdrop;
         updateHeroDetail();
-        layer.style.background = 'linear-gradient(180deg,#09081122,transparent 32%,#090811 73%),linear-gradient(90deg,#090811 var(--image-edge,0px),transparent calc(var(--image-edge,0px) + 190px)),linear-gradient(90deg,#090811 10%,#090811cb 32%,transparent 80%),url(' + backdrop + ') right top / auto 810px no-repeat';
+        scene = 'url(' + backdrop + ') center / cover';
     }
-    if (!g) {
-        $('.feature .buttons').innerHTML = btn('Добавить EXE', 'plus', 'purple');
+    else if (g && g.art >= 0) {
+        layer.dataset.game = 'true';
+        scene = g.art === 2 ? 'url(game1.png) center / cover' : 'url(game0.png) ' + (g.art % 3 * 50) + '% ' + (g.art < 3 ? '5%' : '74%') + ' / 303% auto';
     }
-    bind('.feature .btn', 'play', () => showGame(g, true));
-    bind('.feature .btn:nth-child(2)', 'info', () => showGame(g));
-    bind('.recHead span', 'library', () => nav(1));
-    const idx = collection.findIndex(x => x.id === g?.id), start = Math.max(0, idx - 5);
-    $('.strip').innerHTML = collection.slice(start, start + 6).map(item => artTile('art' in item ? item : decorate(item))).join('') || '<div class="empty idlehome">Добавьте игру, чтобы она появилась здесь.</div>';
-    all('.gameMini').forEach((el, i) => {
-        const item = collection[start + i];
-        el.classList.toggle('picked', item.id === g?.id);
-        bind(el, 'recent' + i, () => { prefState.last = item.id; save(); current = 'play'; draw(true); });
-    });
-    if (social) {
-        const active = onlineList();
-        $('.quickavatars').innerHTML = active.slice(0, 6).map(p => av(p.avatar, 51)).join('') + (active.length > 6 ? '<span>+' + (active.length - 6) + '</span>' : '') || '<span style="width:auto;background:none;font-size:22px">Сейчас никого нет в сети</span>';
-        $('.socialTitle span').textContent = active.length + ' в сети';
-    }
+    layer.style.background = 'linear-gradient(0deg,#070711 1%,#080811d4 13%,#0706133b 52%,#07071042 80%,#090610d9),radial-gradient(ellipse at 50% 68%,#0504165e,transparent 44%),' + scene + ' no-repeat';
+    $('.milestones').innerHTML = g ? ic('clock', 26) + esc(g.time) + '<i></i>' + (g.art === 2 ? ic('trophy', 27) + '32 из 50 достижений' : esc(g.file ? g.desc : 'Пример игры')) : 'Найдите установленные игры или добавьте EXE';
+    $('.feature .buttons').innerHTML = g ? btn('Играть', 'play') + btn('', 'more') : btn('Найти игры', 'scan') + btn('Добавить EXE', 'plus');
+    bind('.feature .btn', 'play', () => g ? showGame(g, true) : show('sources', 'steam'));
+    bind('.feature .btn:last-child', 'info', () => g ? showGame(g) : browse());
+    if (g)
+        $('.feature .btn:last-child').setAttribute('aria-label', 'Об игре');
     else {
-        $('.quickavatars').innerHTML = '<span style="width:auto;background:none;font-size:22px">Сеть не подключена</span>';
-        $('.socialTitle span').textContent = '';
+        $('footer>div').innerHTML = key('A') + 'Выбрать';
+        $('footer>div:nth-child(2)').innerHTML = key('X') + 'Добавить EXE';
     }
-    bind('.compact section', 'friends', () => nav(2));
-    bind('.linkTile', 'link', () => nav(4));
+    const count = Math.min(9, collection.length), middle = Math.floor(count / 2);
+    const idx = collection.findIndex(x => x.id === g?.id);
+    const indices = Array.from({ length: count }, (_, i) => (idx - middle + i + collection.length) % collection.length);
+    $('.strip').innerHTML = indices.map(i => {
+        const item = collection[i];
+        return artTile('art' in item ? item : decorate(item));
+    }).join('');
+    all('.strip .gameMini').forEach((el, i) => {
+        const n = indices[i], picked = n === idx;
+        el.classList.toggle('picked', picked);
+        el.setAttribute('aria-label', collection[n].name);
+        el.setAttribute('aria-pressed', String(picked));
+        bind(el, 'recent' + n, () => picked ? showGame(g, true) : selectRecent(n));
+    });
+    if (!modal && current.startsWith('recent'))
+        current = g ? 'recent' + idx : 'play';
 }
 let shown = [], totalGames = 0;
 let volumes, diskPage = 0, platform = '';
@@ -1245,6 +1289,7 @@ function bindLink() {
         $('footer div').innerHTML = key('A') + 'Выбрать';
     }
 }
+let appVersion = '1.1.0';
 let updateInfo = { enabled: true, installed: false, repo: '', note: '', available: '' };
 const categories = [['display', 'Внешний вид и язык'], ['volume', 'Звук и микрофон'], ['net', 'Сеть'], ['pad', 'Управление'], ['power', 'Автозапуск'], ['bell', 'FPS и уведомления'], ['folder', 'Игры и загрузки']];
 let autoStatus = 'unknown', autoBusy = false;
@@ -1376,7 +1421,7 @@ function options() {
     if (cat === 5)
         return [['display', 'Записывать FPS игры', p.fps, () => p.fps = !p.fps], ['bell', 'Уведомления друзей', p.notifications, () => p.notifications = !p.notifications], ['trophy', 'Игровая статистика', 'Открыть', () => openStats()], ['pad', 'Игровой оверлей', p.gamePanel, () => p.gamePanel = !p.gamePanel],
             ['refresh', 'Автообновление', updateInfo.enabled, () => send('updates', { action: 'toggle' })],
-            ['globe', 'Версия 1.0.4', updateInfo.available ? 'Доступно обновление' : updateInfo.note || (!updateInfo.installed ? 'Нужна установка' : 'Проверить обновления'), () => updateInfo.available ? show('installUpdate', 'applyUpdate') : send('updates', { action: 'check' })]];
+            ['globe', 'Версия ' + appVersion, updateInfo.available ? 'Доступно обновление' : updateInfo.note || (!updateInfo.installed ? 'Нужна установка' : 'Проверить обновления'), () => updateInfo.available ? show('installUpdate', 'applyUpdate') : send('updates', { action: 'check' })]];
     return [['folder', 'Мои игры', String(local.length)], ['scan', 'Найти игры', 'Открыть', () => show('sources', 'steam')], ['plus', 'Добавить EXE', 'Выбрать файл', () => browse()], ['refresh', 'Недостающие обложки', 'Найти', () => { show('saving'); send('refreshArt'); }]];
 }
 function settingsView() {
@@ -1799,7 +1844,7 @@ function overlay() {
     }
     else if (modal === 'quick') {
         h = 'Быстрое меню';
-        body = '<p>ШТОРМ 1.0.4 · ' + (social ? 'Группа синхронизации' : 'Локальный режим') + '</p>' +
+        body = '<p>ШТОРМ ' + appVersion + ' · ' + (social ? 'Группа синхронизации' : 'Локальный режим') + '</p>' +
             button('resume', 'Продолжить', dismiss, 'purple', 'play') +
             button('profile', 'Мой профиль', () => show('profile', 'name'), '', 'person') +
             button('mode', modeNames[modes.indexOf(prefState.mode)], () => cycleMode(), '', 'display') +
@@ -1825,7 +1870,7 @@ function overlay() {
             guide(['A'], 'Выбрать', 'Enter') + guide(['B'], 'Назад', 'Esc') +
             guide(['LB', 'RB'], 'Разделы', 'Q / E') + guide(['LT', 'RT'], 'Прокрутка', 'Page Up / Page Down') +
             guide(['≡'], 'Быстрое меню', 'F1') + '<p>Полный экран — F11 или Alt + Enter.</p><strong>Экранная клавиатура</strong>' +
-            guide(['LT', 'LB'], 'Переключить регистр', 'Page Up') + guide(['RT', 'RB'], 'Отправить в чате', 'Page Down') +
+            guide(['LB', 'RB'], 'Переместить курсор', '← / →') + guide(['LT'], 'Переключить регистр', 'Page Up') + guide(['RT'], 'Отправить в чате', 'Page Down') +
             guide(['X'], 'Удалить символ', 'Backspace') + guide(['Y'], 'Готово', 'Enter') + done();
     }
     else if (modal === 'exit' || modal === 'reset') {
@@ -1927,16 +1972,16 @@ function overlay() {
         const friendInput = purpose === 'addContact', secret = purpose === 'meshKey';
         const letters = !secret && !networkField && !digitsOnly;
         const extra = (friendInput || purpose === 'friends') ? '#' : '';
-        hints = hint(['B'], 'Назад') + (letters ? hint(['LT', 'LB'], '<span class="shiftHint">' + (upperCase ? 'Строчные' : 'Заглавные') + '</span>') : '') + hint(['X'], 'Удалить') +
-            (purpose === 'chat' ? hint(['RT', 'RB'], 'Отправить') : hint(['Y'], purpose === 'rename' ? 'Сохранить' : 'Готово'));
+        hints = hint(['B'], 'Назад') + hint(['LB', 'RB'], 'Курсор') + (letters ? hint(['LT'], '<span class="shiftHint">' + (upperCase ? 'Строчные' : 'Заглавные') + '</span>') : '') + hint(['X'], 'Удалить') +
+            (purpose === 'chat' ? hint(['RT'], 'Отправить') : hint(['Y'], purpose === 'rename' ? 'Сохранить' : 'Готово'));
         body = (secret ? '<p class="small">Вставьте ключ доверенной группы. После входа обмен через TCP 42872 будет возобновляться при запуске. Сохраните прежний ключ для возврата.</p>' : friendInput ? '<p class="tagHint">Введите STORM ID друга, например <strong>Ник#1675</strong></p>' : '') +
-            '<div class="typed">' + esc(secret ? '•'.repeat(buffer.length) : buffer) + '</div><div class="keyboard">' + Array.from(chars).map((c, i) => button('letter' + i, c, () => type(c))).join('') +
+            '<div class="typed"><span class="caret" aria-hidden="true"></span></div><div class="keyboard">' + Array.from(chars).map((c, i) => button('letter' + i, c, () => type(c))).join('') +
             (letters ? '</div><div class="keyboard typingTools">' + (extra ? button('hash', '#', () => type('#')) : '') +
                 button('shift', shiftLabel(), () => { upperCase = !upperCase; refreshLetters(); }, upperCase ? 'uppercase' : '') : '') +
             (secret ? button('meshPaste', 'Вставить', () => syncSend('paste'), 'double') : friendInput ? button('pasteId', 'Вставить', pasteId, 'double') : '') +
             (secret || networkField ? '' : digitsOnly ? button('pasteId', 'Вставить', pasteId, 'double') : button('lang', language === 'ru' ? 'EN' : 'РУ', () => { language = language === 'ru' ? 'en' : 'ru'; refreshLetters(); }, 'double')) +
             (secret || networkField ? '' : digitsOnly ? button('idHelp', 'Где взять код?', () => notice('Код отображается рядом с названием голосового канала.'), 'wide') : button('space', 'Пробел', () => type(' '), 'wide')) + button('erase', '', () => type('del'), 'double', 'backspace') +
-            button('clear', 'Стереть', () => { buffer = ''; refreshBuffer(); }, 'double') + button('apply', purpose === 'chat' ? 'Отправить' : purpose === 'rename' ? 'Сохранить' : 'Готово', applyText, 'purple double') + '</div>';
+            button('clear', 'Стереть', () => { buffer = ''; caret = 0; refreshBuffer(); }, 'double') + button('apply', purpose === 'chat' ? 'Отправить' : purpose === 'rename' ? 'Сохранить' : 'Готово', applyText, 'purple double') + '</div>';
     }
     mount.innerHTML = `<section class="box ${css}"><h2>${h}</h2>${body}<div class="backhint">${hints}</div></section>`;
     all('.box .btn').forEach((el, i) => { const [id, cb] = actions[i]; bind(el, id, cb); });
@@ -1952,34 +1997,34 @@ function overlay() {
         send('artwork', { id: target, entry: f.id, slot: artSlot });
     else
         send('add', { id: f.id }); }));
-    if ($('.typed'))
-        $('.typed').scrollLeft = $('.typed').scrollWidth;
+    if ($('.typed')) {
+        $('.typed').onclick = placeCaret;
+        refreshBuffer();
+    }
 }
 function type(c) {
-    if (c === 'del')
-        buffer = Array.from(buffer).slice(0, -1).join('');
-    else if (['channelCode'].includes(purpose)) {
-        if (/^\d$/.test(c) && buffer.length < 8)
-            buffer += c;
+    if (c === 'del' || c === 'delete') {
+        const start = c === 'del' ? adjacentCaret(-1) : caret;
+        const end = c === 'del' ? caret : adjacentCaret(1);
+        buffer = buffer.slice(0, start) + buffer.slice(end);
+        caret = start;
     }
-    else if (purpose === 'wgSlot' || purpose === 'wgPort') {
-        if (/^\d$/.test(c) && buffer.length < (purpose === 'wgSlot' ? 3 : 5))
-            buffer += c;
+    else {
+        const limits = { channelCode: 8, wgSlot: 3, wgPort: 5, wgEndpoint: 15, meshIP: 15, meshKey: 32, addContact: 21, chat: 400, profile: 16, rename: 96 };
+        if (buffer.length + c.length > (limits[purpose] ?? 24) || /[\x00-\x1F\x7F]/.test(c))
+            return;
+        if (['channelCode', 'wgSlot', 'wgPort'].includes(purpose) && !/^\d$/.test(c))
+            return;
+        if (['wgEndpoint', 'meshIP'].includes(purpose) && !/^[0-9.]$/.test(c))
+            return;
+        if (purpose === 'meshKey') {
+            if (!/^[a-f0-9]$/i.test(c))
+                return;
+            c = c.toUpperCase();
+        }
+        buffer = buffer.slice(0, caret) + c + buffer.slice(caret);
+        caret += c.length;
     }
-    else if (purpose === 'wgEndpoint' || purpose === 'meshIP') {
-        if (/^[0-9.]$/.test(c) && buffer.length < 15)
-            buffer += c;
-    }
-    else if (purpose === 'meshKey') {
-        if (/^[a-f0-9]$/i.test(c) && buffer.length < 32)
-            buffer += c.toUpperCase();
-    }
-    else if (purpose === 'addContact') {
-        if (buffer.length < 21)
-            buffer += c;
-    }
-    else if (buffer.length < (purpose === 'chat' ? 400 : purpose === 'profile' ? 16 : purpose === 'rename' ? 96 : 24) && !/[\x00-\x1F\x7F]/.test(c))
-        buffer += c;
     refreshBuffer();
 }
 function applyText() {
@@ -2045,6 +2090,7 @@ function applyText() {
     if (purpose === 'library') {
         query = val;
         offset = 0;
+        lastBefore = 'item0';
     }
     if (purpose === 'friends') {
         friendQuery = val;
@@ -2093,7 +2139,7 @@ function draw(animate = false) {
     sliders.clear();
     const view = $('#view');
     view.classList.remove('appear');
-    view.innerHTML = header(section) + [panel ? sessionView : home, libraryView, () => updatedFriends(false), () => partyV3(audio), linkView, settingsView][section]();
+    view.innerHTML = header(section, !!panel) + [panel ? sessionView : home, libraryView, () => updatedFriends(false), () => partyV3(audio), linkView, settingsView][section]();
     if (animate) {
         void view.offsetWidth;
         view.classList.add('appear');
@@ -2233,6 +2279,10 @@ function back() {
         show('quick', 'resume');
 }
 function pageStep(d) {
+    if (!modal && !panel && section === 0) {
+        stepRecent(d);
+        return;
+    }
     if (!modal && section === 4) {
         if (sub === 'plan' && lobby.current) {
             memberPage = Math.max(0, Math.min(Math.ceil(lobby.current.members.length / 3) - 1, memberPage + d));
@@ -2285,6 +2335,40 @@ function pageStep(d) {
     point(list[Math.max(0, Math.min(list.length - 1, i + 4 * d))]?.dataset.id || '');
 }
 function move(dir) {
+    if (!modal && !panel && section === 0) {
+        const picked = $('.strip .picked')?.dataset.id;
+        if (current.startsWith('recent')) {
+            if (dir === 'left' || dir === 'right')
+                stepRecent(dir === 'left' ? -1 : 1);
+            else
+                point(dir === 'up' ? 'nav0' : 'play');
+            return;
+        }
+        if (dir === 'down' && $('.cursor')?.closest('header')) {
+            point(picked || 'play');
+            return;
+        }
+        if ((current === 'play' || current === 'info') && dir === 'up') {
+            point(picked || 'nav0');
+            return;
+        }
+        if (current === 'menu' && dir === 'up') {
+            point('info');
+            return;
+        }
+        if (dir === 'down' && (current === 'play' || current === 'info')) {
+            point('menu');
+            return;
+        }
+        if (current === 'play' && dir === 'left') {
+            stepRecent(-1);
+            return;
+        }
+        if (current === 'info' && dir === 'right') {
+            stepRecent(1);
+            return;
+        }
+    }
     if (modal === 'artwork') {
         if (dir === 'down' && current !== 'cancel') {
             artSlot = current === 'pickHero' ? 'hero' : 'cover';
@@ -2503,7 +2587,9 @@ function handle(k) {
         return;
     }
     if (modal === 'text' && ['pageup', 'prev', 'pagedown', 'next'].includes(k)) {
-        if (k === 'pageup' || k === 'prev')
+        if (k === 'prev' || k === 'next')
+            moveCaret(k === 'prev' ? -1 : 1);
+        else if (k === 'pageup')
             commands.get('shift')?.();
         else if (purpose === 'chat')
             applyText();
@@ -2527,6 +2613,17 @@ function handle(k) {
     if (k === 'prev' || k === 'next') {
         nav(section + (k === 'next' ? 1 : -1));
         return;
+    }
+    if (!panel && section === 0) {
+        if (k === 'x') {
+            commands.get('info')?.();
+            return;
+        }
+        if (k === 'y') {
+            nav(1);
+            textEdit('library', query);
+            return;
+        }
     }
     if (k === 'x') {
         if (section === 4 && sub === 'plan')
@@ -2556,16 +2653,48 @@ function handle(k) {
     }
 }
 document.addEventListener('wheel', e => {
+    if (!modal && !panel && section === 0 && e.target.closest('.strip') && e.deltaY)
+        stepRecent(Math.sign(e.deltaY));
     if (!modal && section === 1 && e.target.closest('.gridShelf') && e.deltaY) {
         const direction = Math.sign(e.deltaY);
         if (direction < 0 ? offset > 0 : offset + libraryGrid().capacity < totalGames)
             pageStep(direction);
     }
 }, { passive: true });
+// Pointer holds use the same delay as SDL. The release click is consumed only after a repeat.
+let pointerTimer = 0, repeatedButton;
+function stopTypingHold() { window.clearTimeout(pointerTimer); }
+document.addEventListener('pointerdown', e => {
+    stopTypingHold();
+    repeatedButton = undefined;
+    const button = e.target.closest('.typing [data-id]');
+    if (!button || !e.isPrimary || e.button !== 0 || !repeatableLetter(button.dataset.id))
+        return;
+    const id = button.dataset.id;
+    const repeat = () => {
+        if (modal !== 'text' || !button.isConnected || !button.matches(':hover'))
+            return;
+        if (!repeatedButton) {
+            repeatedButton = button;
+            point(id);
+            commands.get(id)?.();
+        }
+        commands.get(id)?.();
+        pointerTimer = window.setTimeout(repeat, 135);
+    };
+    pointerTimer = window.setTimeout(repeat, 390);
+});
+window.addEventListener('pointerup', stopTypingHold, true);
+window.addEventListener('pointercancel', stopTypingHold, true);
+window.addEventListener('blur', () => { stopTypingHold(); heldText.clear(); });
 document.addEventListener('click', e => {
     const hit = e.target.closest('[data-id]');
     if (!hit || !nodes().includes(hit))
         return;
+    if (hit === repeatedButton) {
+        repeatedButton = undefined;
+        return;
+    }
     if (!modal && hit.matches('.gameMini,.gamecard'))
         cue();
     point(hit.dataset.id);
@@ -2617,14 +2746,28 @@ onkeydown = e => {
         setMode(prefState.mode === 'fullscreen' ? 'window' : 'fullscreen');
         return;
     }
+    if (modal === 'text' && ['ArrowLeft', 'ArrowRight', 'Home', 'End', 'Delete'].includes(e.key)) {
+        e.preventDefault();
+        if (e.key === 'Delete')
+            type('delete');
+        else if (e.key === 'Home' || e.key === 'End') {
+            caret = e.key === 'Home' ? 0 : buffer.length;
+            refreshBuffer();
+        }
+        else
+            moveCaret(e.key === 'ArrowLeft' ? -1 : 1);
+        return;
+    }
     if (modal === 'text' && (e.key.length === 1 || e.key === 'Backspace')) {
         e.preventDefault();
         current = 'apply';
         type(e.key === 'Backspace' ? 'del' : e.key);
         return;
     }
-    if (modal === 'text' && e.key === 'Enter' && current === 'apply' && e.repeat) {
+    if (e.key === 'Enter') {
         e.preventDefault();
+        if (acceptPress('ok', e.repeat))
+            handle('ok');
         return;
     }
     if (!modal && sub === 'code' && (/^[0-9]$/.test(e.key) || e.key === 'Backspace')) {
@@ -2647,6 +2790,20 @@ onkeydown = e => {
             handle(k[e.code]);
     }
 };
+// A held button must never confirm a dialog, launch a game or submit twice.
+// Remember its original action, including when the first press opened the editor.
+const heldText = new Map();
+function repeatableLetter(id) { return /^(letter\d+|space|hash|erase)$/.test(id); }
+function acceptPress(key, repeat) {
+    if (key !== 'ok' && key !== 'prev' && key !== 'next')
+        return true;
+    const action = modal !== 'text' ? '' : key !== 'ok' ? key : repeatableLetter(current) ? current : '';
+    if (!repeat) {
+        heldText.set(key, action);
+        return true;
+    }
+    return !!action && heldText.get(key) === action;
+}
 const textTrigger = { pageup: false, pagedown: false };
 function receive(m) {
     if (m.kind === 'padBind') {
@@ -2802,6 +2959,7 @@ function receive(m) {
     if (m.kind === 'syncPasted') {
         if (modal === 'text' && purpose === 'meshKey') {
             buffer = m.value.toUpperCase();
+            caret = buffer.length;
             current = 'apply';
             refreshBuffer();
         }
@@ -2822,6 +2980,7 @@ function receive(m) {
                 return;
             }
             buffer = m.stormId;
+            caret = buffer.length;
             current = 'apply';
             refreshBuffer();
         }
@@ -2868,6 +3027,8 @@ function receive(m) {
     if (m.lastFolder)
         lastFolder = m.lastFolder;
     if (m.kind === 'state') {
+        if (m.version && /^\d+\.\d+\.\d+$/.test(m.version))
+            appVersion = m.version;
         myId = suffix(m.stormId) ? m.stormId : '';
         if (m.prefs)
             try {
@@ -2896,7 +3057,7 @@ function receive(m) {
         activeSDL = !!m.ready;
         autoPS = !!m.ps;
         local = m.games || [];
-        current = 'play';
+        current = selected() ? 'recent0' : 'play';
         send('mode', { value: prefState.mode });
         draw();
         reveal();
@@ -2934,6 +3095,10 @@ function receive(m) {
         autoPS = !!m.ps;
         if (changed)
             draw();
+        if (m.key === 'device')
+            heldText.clear();
+        if (!acceptPress(m.key, !!m.repeat))
+            return;
         if (m.key === 'pageup' || m.key === 'pagedown') {
             if (!m.repeat)
                 textTrigger[m.key] = modal === 'text';

@@ -1,4 +1,5 @@
 const icons={
+home:'<path d="M3 10 12 2.7 21 10v10a1.4 1.4 0 0 1-1.4 1.4H15v-7H9v7H4.4A1.4 1.4 0 0 1 3 20Z"/>',
 tiles:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
 disk:'<path d="M3 12 6 5h12l3 7"/><rect x="2" y="12" width="20" height="7" rx="2"/><path d="M6 15.5h.1m3.4 0h.1"/>',
 stack:'<path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5"/>',
@@ -57,9 +58,16 @@ function key(k){
   const outline=long?'<rect x="1" y="1" width="44" height="32" rx="7"/>':'<circle cx="17" cy="17" r="16"/>'
   const glyph=long?[...label].map((c,i)=>'<path transform="translate('+(12.5+i*12)+' 10.5)" d="'+shoulderSymbols[c]+'"/>').join(''):
     '<path stroke-width="'+(ps?2.1:2.35)+'" d="'+(k==='≡'?'M9.5 12h15m-15 5h15m-15 5h15':(ps?padSymbols:xboxSymbols)[k])+'"/>'
-  return '<b class="key'+(long?' long':'')+'" aria-label="'+label+'" style="--ink:'+(colors[k]||'var(--icon,#e4e0f1)')+'"><svg aria-hidden="true" viewBox="0 0 '+(long?46:34)+' 34" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><g fill="hsl(var(--ui-hue,249.23) 23.64% 10.78%)">'+outline+'</g><g fill="none">'+glyph+'</g></svg></b>'
+  return '<b class="key'+(long?' long':'')+'" aria-label="'+label+'" style="--ink:'+(colors[k]||'#e4e0f1')+'"><svg aria-hidden="true" viewBox="0 0 '+(long?46:34)+' 34" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><g fill="#171522">'+outline+'</g><g fill="none">'+glyph+'</g></svg></b>'
 }
-function header(index){return '<header><div class="logo">'+bolt+'<strong>ШТОРМ</strong></div><nav>'+['Главная','Библиотека','Друзья','Тусовка','Локальная игра','Настройки'].map((n,i)=>'<div class="'+(i===index?'on':'')+'">'+n+'</div>').join('')+'</nav><div class="party">'+ic('wave',26,'var(--icon,#bc8aff)')+av(2,44)+av(1,44)+av(3,44)+'</div><div class="me">'+av(5,54,'profile')+'</div><div class="date"><b>21:47</b><span>19 декабря</span></div></header>'}
+function header(index,session=false){
+ const labels=['Главная','Библиотека','Друзья','Тусовка','Локальная игра','Настройки']
+ const symbols=['home','tiles','friends','headphones','net','gear']
+ const tabs=labels.map((name,i)=>'<div aria-label="'+name+'" title="'+name+'" '+(i===index?'class="on" aria-current="page"':'')+'>'+ic(symbols[i],32)+'</div>').join('')
+ return '<header class="'+(session?'sessionBar':'consoleBar')+'">'+
+  (session?'<div class="logo">'+bolt+'<strong>ШТОРМ</strong></div><nav></nav>':'<nav>'+key('LB')+tabs+key('RB')+'</nav>')+
+  '<div class="party" aria-label="Тусовка"></div><div class="me"></div><div class="date"><b></b><span></span></div></header>'
+}
 function footer(action){return '<footer><div>'+key('A')+action+'</div><div>'+key('B')+'Назад</div><div>'+key('LB')+key('RB')+'Разделы</div><div>'+key('LT')+key('RT')+'Прокрутка</div><div style="margin-left:auto">'+key('≡')+'Быстрое меню</div></footer>'}
 function btn(t,i,cls=''){return '<div class="btn '+cls+'">'+(i?ic(i,29):'')+t+'</div>'}
 const userNames=['Raven','Foxy','Nord','Akira','Vega','Phantom','Pixel','Orbit','Hunter'];
@@ -111,14 +119,12 @@ function pref(icon,name,value,cls=''){
 return `<div class="pref ${cls}">${ic(icon,29,'var(--icon,#cca5ff)')}${name}<div class="val">${typeof value==='boolean'?'<div class="switch '+(value?'yes':'')+'"><i></i></div>':value.startsWith('<')?value:ic('left',23,'var(--icon,#c4b8db)')+value+ic('arrow',23,'var(--icon,#c4b8db)')}</div></div>`}
 
 function home(){
-return `<div class="home"><div class="feature"><h1>NORTHVEIL</h1>
-<p>Пройдите через заснеженные перевалы и узнайте,<br>почему погасли маяки северных фьордов.</p>
-<div class="milestones">${ic('clock',27,'var(--icon,#c8a9ff)')}87 ч 32 мин<i></i>${ic('trophy',28,'var(--icon,#c8a9ff)')}32 из 50 достижений</div>
-<div class="buttons">${btn('Играть','play','purple selected')+btn('Об игре','more','dark')}</div></div>
-<div class="recents"><div class="recHead">Недавние игры <span>Библиотека ${ic('arrow',24)}</span></div>
-<div class="strip">${[2,0,1,5,4,3].map(shortGame).join('')}</div></div>
-<div class="compact"><section><div class="socialTitle">${ic('friends',29,accent)}Друзья <span>12 в сети</span>${ic('arrow',25)}</div><div class="quickavatars">${[2,1,0,3,4,7].map(i=>av(i,51)).join('')}<span>+6</span></div></section>
-<section class="linkTile"><div class="socialTitle">${ic('net',29,accent)}Локальная игра ${ic('arrow',25)}</div><div class="miniword">${word}</div></section></div></div>${footer('Играть')}`}
+ return '<div class="home"><div class="strip" aria-label="Игры"></div>'+
+  '<div class="feature"><h1></h1><div class="milestones"></div><div class="buttons"></div></div></div>'+
+  '<footer><div>'+key('A')+'Играть</div><div>'+key('X')+'Об игре</div><div>'+key('Y')+'Поиск</div>'+
+  '<div>'+key('LB')+key('RB')+'Разделы</div><div>'+key('LT')+key('RT')+'Прокрутка</div>'+
+  '<div style="margin-left:auto">'+key('≡')+'Быстрое меню</div></footer>'
+}
 
 icons.minus='<path d="M4 12h16"/>';
 icons.back='<path d="M20 12H4m7-7-7 7 7 7"/>';

@@ -288,6 +288,19 @@ class NativeChecks {
         SDL_SetJoystickVirtualAxis(j,4,32000);c.Poll(true,k=>{if(k=="pageup")repeats.Add(c.Repeating);});
         Thread.Sleep(430);c.Poll(true,k=>{if(k=="pageup")repeats.Add(c.Repeating);});
         if(!repeats.SequenceEqual(new[]{false,true}))throw new Exception("Trigger repeat flag");
+        SDL_SetJoystickVirtualAxis(j,4,-32000);Pump();
+        foreach(var (idButton,key) in new[]{(0,"ok"),(9,"prev"),(10,"next")}){
+            var held=new List<bool>();
+            void CheckHeld()=>c.Poll(true,k=>{if(k==key)held.Add(c.Repeating);});
+            SDL_SetJoystickVirtualButton(j,idButton,1);CheckHeld();CheckHeld();
+            Thread.Sleep(430);CheckHeld();
+            SDL_SetJoystickVirtualButton(j,idButton,0);CheckHeld();
+            Thread.Sleep(155);CheckHeld();
+            SDL_SetJoystickVirtualButton(j,idButton,1);CheckHeld();
+            SDL_SetJoystickVirtualButton(j,idButton,0);CheckHeld();
+            if(!held.SequenceEqual(new[]{false,true,false}))throw new Exception("Press/repeat/release "+key);
+        }
+        Console.WriteLine("Virtual SDL: confirm, LB and RB repeat and stop on release OK");
         SDL_CloseJoystick(j);SDL_DetachVirtualJoystick(id);Pump();Marshal.FreeHGlobal(desc);
         string events=string.Join(",",received);Console.WriteLine(events);
         if(!events.Contains("ok,back,x,y,menu,prev,next,up,down,left,right,right,down,pageup,pagedown"))Environment.ExitCode=1;

@@ -34,12 +34,12 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
  await p.waitForTimeout(550);await shot('boot')
  const a={id:'0324517890621675',name:'Phantom',token:'me',avatar:5,game:'',muted:true}
  const d={id:'1324517890621675',name:'Nord',token:'guest',avatar:2,game:'Minecraft Java',online:true,muted:false}
- await receive({kind:'state',stormId:a.id,games:[],prefs:'{}',ready:true})
+ await receive({kind:'state',stormId:a.id,games:[],test:true,prefs:'{"samples":true}',ready:true})
  await p.waitForSelector('#boot',{state:'detached'})
  await p.evaluate(()=>{point('recent0');handle('right');handle('right')})
  await shot('tiles')
  assert.equal(await p.evaluate(()=>soundCtx.state),'running')
- assert.equal(await p.evaluate(()=>$('.strip').style.getPropertyValue('--slide')),'200%')
+ assert.equal(await p.evaluate(()=>$('.strip .picked').dataset.id),'recent2')
  await act('nav5');await act('cat2')
  assert.doesNotMatch(await p.locator('.prefs').innerText(),/Сервер друзей/i)
  await act('cat1');await act('opt0')
@@ -64,6 +64,6 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
  await act('voiceCode');await p.keyboard.type('12345678');await p.keyboard.press('Enter')
  await act('vPick0');await act('listen')
  assert.equal(await p.evaluate(()=>mail.filter(m=>m.action==='voiceJoin').at(-1).target),d.id)
- console.log('Startup, moving indicator, audio preference, party creation, mic capture, PCM playback, local mute/restore and code join OK')
+ console.log('Startup, ribbon selection, audio preference, party creation, mic capture, PCM playback, local mute/restore and code join OK')
  }finally{server.close();await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

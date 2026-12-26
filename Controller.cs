@@ -96,7 +96,8 @@ sealed class Controller : IDisposable
                 12=>y>17500 && Math.Abs((int)y)>=Math.Abs((int)x),
                 13=>x< -17500 && Math.Abs((int)x)>Math.Abs((int)y),
                 14=>x>17500 && Math.Abs((int)x)>Math.Abs((int)y),_=>false};
-            Emit(action,held,id>=11);
+            // The UI accepts held confirm and bumpers only for the active text editor.
+            Emit(action,held,id==0 || id>=9);
         }
         Emit("pageup",SDL_GetGamepadAxis(pad,4)>15000,true);
         Emit("pagedown",SDL_GetGamepadAxis(pad,5)>15000,true);

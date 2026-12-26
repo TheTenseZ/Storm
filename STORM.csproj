@@ -8,7 +8,9 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <ApplicationIcon>storm.ico</ApplicationIcon>
-    <Version>1.0.4</Version>
+    <Version>1.1.0</Version>
+    <Version Condition="'$(StormPreview)' == 'true'">1.1.1</Version>
+    <DefineConstants Condition="'$(StormPreview)' == 'true'">$(DefineConstants);STORM_PREVIEW</DefineConstants>
     <Product>ШТОРМ</Product>
     <NuGetAudit>false</NuGetAudit>
     <DebugType>none</DebugType>

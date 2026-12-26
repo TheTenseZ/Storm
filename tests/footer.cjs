@@ -12,7 +12,7 @@ const {pathToFileURL}=require('node:url')
     for(const [width,height] of [[2543,1439],[1920,1080],[3840,2160],[1280,720]]){
       await page.setViewportSize({width,height})
       const count=await page.evaluate(()=>{
-        resize()
+        receive({kind:'state',test:true,prefs:JSON.stringify({samples:true,sounds:false})});resize()
         const body=document.body.getBoundingClientRect(),s=body.width/1920
         let frames=0
         function check(tag){
@@ -26,9 +26,9 @@ const {pathToFileURL}=require('node:url')
             if(node.matches('.key,.leftRight span')&&!near(r.height,34*s))throw Error(tag+' height')
             if(r.left<footer.left-0.2||r.right>footer.right+0.2)throw Error(tag+' overflow')
           }
-          if(section===0)for(const sel of ['.recents','.compact']){
+          if(section===0)for(const sel of ['.strip','.feature']){
             const r=rect(sel)
-            if(r.top<body.top+550*s||r.bottom>footer.top)throw Error(tag+' displaced '+sel)
+            if(r.top<body.top+135*s||r.bottom>footer.top)throw Error(tag+' displaced '+sel)
           }
           frames++
         }
@@ -45,7 +45,7 @@ const {pathToFileURL}=require('node:url')
           prefState.pad=pad
           prefState.animation=true
           for(let i=0;i<6;i++){handle('next');sample(pad+' tab '+section)}
-          for(let i=0;i<6;i++){point('recent'+i);handle('ok');sample(pad+' game '+i)}
+          for(let i=0;i<6;i++){handle('pagedown');check(pad+' game '+i);if(document.querySelector('.picked')?.dataset.id!=='recent'+((i+1)%6))throw Error('Ribbon selection')}
           prefState.animation=false
           for(let i=0;i<6;i++){handle('prev');check(pad+' still '+section)}
         }

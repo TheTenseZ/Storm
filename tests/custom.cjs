@@ -39,7 +39,7 @@ const sample=preview?JSON.parse(fs.readFileSync(path.join(preview,'preview.json'
  await p.evaluate(()=>{window.keys=all('.typing .btn');window.panel=$('.typing')})
  await act('clear');await key('y')
  assert.equal(await p.evaluate(()=>mail.some(m=>m.op==='rename')),false)
- await key('pageup');await act('letter11');await key('prev');await act('letter11')
+ await key('pageup');await act('letter11');await key('pageup');await act('letter11')
  await act('lang');await act('letter11');await act('shift');await act('letter11')
  assert.equal(await p.locator('.typed').textContent(),'ЙйqQ')
  await receive({kind:'social',id:'12345678',friends:[],messages:[],incoming:[],outgoing:[],voice:{room:null,invites:[]}})

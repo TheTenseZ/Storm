@@ -36,13 +36,41 @@ sealed partial class StormWindow : Form
         }
         bool test=args.Contains("--smoke-test");
         bool guest=args.Contains("--guest");
+        string instance=guest?@"Local\Storm.Launcher.Guest":@"Local\Storm.Launcher.v01";
         string folder=test?Path.Combine(Environment.CurrentDirectory,"storm-smoke"):
           Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"STORM",guest?"Guest-v0.3":"v0.2");
+#if STORM_PREVIEW
+        // Seed this build once from the read-only library. Never share the live database.
+        var mainProfile=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"STORM","v0.2");
+        if(!test){
+            guest=true;
+            instance=@"Local\Storm.Launcher.Preview110";
+            folder=Path.Combine(mainProfile,"..","Preview-1.1.0");
+        }
+#endif
         try{
             Directory.CreateDirectory(folder);
-            using var mutex=new Mutex(true,test?@"Local\Storm.Launcher.Test":guest?@"Local\Storm.Launcher.Guest":@"Local\Storm.Launcher.v01",out var first);
+            using var mutex=new Mutex(true,test?@"Local\Storm.Launcher.Test":instance,out var first);
             if(!first){if(!test&&!args.Contains("--autostart"))MessageBox.Show("ШТОРМ уже запущен. Переключитесь в окно лаунчера.","ШТОРМ");return;}
+#if STORM_PREVIEW
+            using var store=new Store(folder,test?null:mainProfile);
+            if(!test&&store.Read("previewArt")==null){
+                string dest=Path.Combine(folder,"covers");
+                Directory.CreateDirectory(dest);
+                foreach(var key in store.Games.SelectMany(g=>new[]{g.Cover,g.Hero}).Distinct()){
+                    if(key==null||!System.Text.RegularExpressions.Regex.IsMatch(key,@"\A[a-f0-9]{32}\.(jpg|png)\z"))continue;
+                    string src=Path.Combine(mainProfile,"covers",key),copy=Path.Combine(dest,key);
+                    try{
+                        if(File.Exists(src)&&!File.Exists(copy))File.Copy(src,copy);
+                    }catch(Exception ex)when(ex is IOException or UnauthorizedAccessException){
+                        // One unavailable picture must not prevent the preview from starting.
+                    }
+                }
+                store.Write("previewArt","done");
+            }
+#else
             using var store=new Store(folder,test||guest?null:Path.Combine(folder,"..","v0.1"));
+#endif
             using var pad=new Controller(deferred:true);
             using var window=new StormWindow(folder,store,pad,test,guest);
             Application.Run(window);
@@ -56,6 +84,9 @@ sealed partial class StormWindow : Form
     {
         this.folder=folder;this.store=store;this.pad=pad;this.test=test;this.guest=guest;
         Text=guest?"ШТОРМ  •  Второй профиль":"ШТОРМ  •  Big Picture";BackColor=Color.FromArgb(9,8,17);
+#if STORM_PREVIEW
+        Text="ШТОРМ  •  Тестовая сборка "+Updates.Current;
+#endif
         Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         var area=Screen.PrimaryScreen!.WorkingArea;
         int w=Math.Min(1440,Math.Min(area.Width-64,(area.Height-90)*16/9));
@@ -159,7 +190,7 @@ sealed partial class StormWindow : Form
         await Task.Delay(700);
         var report=new List<string>();
         async Task Record(){
-            report.Add(await view.ExecuteScriptAsync("JSON.stringify({tab:document.querySelector('nav .on')?.innerText,focus:document.querySelector('.cursor')?.innerText})"));
+            report.Add(await view.ExecuteScriptAsync("JSON.stringify({tab:document.querySelector('nav .on')?.getAttribute('aria-label'),focus:document.querySelector('.cursor')?.innerText})"));
         }
         await Record();
         using(var file=File.Create(Path.Combine(folder,"home.png")))await view.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,file);
@@ -183,7 +214,11 @@ sealed partial class StormWindow : Form
                     catch(Exception ex)when(ex is System.Security.Cryptography.CryptographicException or FormatException or IOException){
                         // Keep the original data. Local games must still work if Windows cannot unlock the ID.
                     }
-                    Post(new{kind="state",nativeSplash=true,stormId=identity?.Id,prefs=store.Read("prefs"),games=store.Games,lastFolder=store.Read("scanFolder"),ps=pad.PS,name=pad.Name,ready=pad.Ready,interrupted=store.Interrupted,test,guest});FriendStatus();if(!initializedSync)InitLink();InitSync();break;
+                    Post(new{kind="state",version=Updates.Current.ToString(),nativeSplash=true,stormId=identity?.Id,prefs=store.Read("prefs"),games=store.Games,lastFolder=store.Read("scanFolder"),ps=pad.PS,name=pad.Name,ready=pad.Ready,interrupted=store.Interrupted,test,guest});
+#if STORM_PREVIEW
+                    Post(new{kind="updates",enabled=false,installed=false,repo="",note="Тестовая сборка",available=""});
+#endif
+                    FriendStatus();if(!initializedSync)InitLink();InitSync();break;
                 case "autoStart":
                     if(msg.TryGetProperty("enabled",out var enabled))AutoStart(enabled.GetBoolean());
                     else AutoStart();

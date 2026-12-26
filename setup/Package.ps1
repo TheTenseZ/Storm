@@ -20,7 +20,12 @@ if($Repository){
     Set-Content -LiteralPath "$Out/GitHub.txt" -Value $Repository -Encoding utf8NoBOM
 }
 $csc="$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
-& $csc /nologo /utf8output /target:winexe /platform:x64 /optimize+ /codepage:65001 "/win32icon:$PSScriptRoot\..\storm.ico" "/win32manifest:$PSScriptRoot\app.manifest" "/out:$Out\STORM.exe" "$PSScriptRoot\Launcher.cs"
+# Match the actual build, including local preview patches.
+$version=[Reflection.AssemblyName]::GetAssemblyName("$Out/bin/STORM.dll").Version.ToString(3)
+$intermediate=New-Item -ItemType Directory -Force -Path "$PSScriptRoot/../obj/launcher"
+$metadata=Join-Path $intermediate.FullName "Version-$version.cs"
+Set-Content -LiteralPath $metadata -Value ('[assembly:System.Reflection.AssemblyVersion("{0}.0")][assembly:System.Reflection.AssemblyInformationalVersion("{0}")]' -f $version) -Encoding utf8NoBOM
+& $csc /nologo /utf8output /target:winexe /platform:x64 /optimize+ /codepage:65001 "/win32icon:$PSScriptRoot\..\storm.ico" "/win32manifest:$PSScriptRoot\app.manifest" "/out:$Out\STORM.exe" "$PSScriptRoot\Launcher.cs" $metadata
 if($LASTEXITCODE){throw 'launcher build'}
 $check=Start-Process -FilePath "$Out\STORM.exe" -ArgumentList '--verify-layout' -WindowStyle Hidden -PassThru -Wait
 if($check.ExitCode){throw "Layout check failed: $($check.ExitCode)"}
